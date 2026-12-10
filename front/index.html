@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Tarefas</title>
+</head>
+<body>
+  <h1>Lista de tarefas</h1>
+  <form id="form">
+    <input id="title" placeholder="Nova tarefa" required>
+    <button>Adicionar</button>
+  </form>
+  <ul id="lista"></ul>
+
+  <script>
+    const lista = document.getElementById('lista');
+
+    async function carregar() {
+      const res = await fetch('/api/tasks');
+      const tarefas = await res.json();
+      lista.innerHTML = '';
+      for (const t of tarefas) {
+        const li = document.createElement('li');
+        li.textContent = t.title + (t.done ? ' (feita)' : '') + ' ';
+
+        const btnFeita = document.createElement('button');
+        btnFeita.textContent = t.done ? 'Desfazer' : 'Concluir';
+        btnFeita.onclick = async () => {
+          await fetch('/api/tasks/' + t.id, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ done: !t.done })
+          });
+          carregar();
+        };
+
+        const btnDel = document.createElement('button');
+        btnDel.textContent = 'Excluir';
+        btnDel.onclick = async () => {
+          await fetch('/api/tasks/' + t.id, { method: 'DELETE' });
+          carregar();
+        };
+
+        li.append(btnFeita, btnDel);
+        lista.appendChild(li);
+      }
+    }
+
+    document.getElementById('form').onsubmit = async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('title');
+      await fetch('/api/tasks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: input.value })
+      });
+      input.value = '';
+      carregar();
+    };
+
+    carregar();
+  </script>
+</body>
+</html>
