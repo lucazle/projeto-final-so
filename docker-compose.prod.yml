@@ -1,0 +1,16 @@
+services:
+  db:
+    restart: unless-stopped
+
+  back:
+    image: ghcr.io/lucazle/projeto-final-so-back:latest
+    restart: unless-stopped
+
+  front:
+    image: ghcr.io/lucazle/projeto-final-so-front:latest
+    restart: unless-stopped
+
+  nginx:
+    ports:
+      - "80:8080"
+    restart: unless-stopped
