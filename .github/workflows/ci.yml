@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test-back:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16.4-alpine
+        env:
+          POSTGRES_USER: teste
+          POSTGRES_PASSWORD: teste
+          POSTGRES_DB: tarefas
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U teste -d tarefas"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DB_HOST: localhost
+      DB_USER: teste
+      DB_PASSWORD: teste
+      DB_NAME: tarefas
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Instalar dependências
+        run: npm install
+        working-directory: back
+      - name: Subir o back e rodar os testes
+        working-directory: back
+        run: |
+          node server.js &
+          for i in $(seq 1 20); do
+            curl -sf http://localhost:3000/api/health && break
+            sleep 1
+          done
+          npm test
+
+  integration:
+    needs: test-back
+    runs-on: ubuntu-latest
+    env:
+      DB_USER: teste
+      DB_PASSWORD: teste
+      DB_NAME: tarefas
+    steps:
+      - uses: actions/checkout@v4
+      - name: Subir a stack com Compose
+        run: docker compose -f docker-compose.yml -f docker-compose.ci.yml up --build -d --wait
+      - name: Testar health e gravação/leitura pelo Nginx
+        run: |
+          curl -sf http://localhost/api/health
+          curl -sf -X POST http://localhost/api/tasks \
+            -H 'Content-Type: application/json' \
+            -d '{"title":"tarefa de integracao"}'
+          curl -sf http://localhost/api/tasks | grep "tarefa de integracao"
+      - name: Logs em caso de falha
+        if: failure()
+        run: docker compose -f docker-compose.yml -f docker-compose.ci.yml logs
+      - name: Derrubar a stack
+        if: always()
+        run: docker compose -f docker-compose.yml -f docker-compose.ci.yml down -v
+
+  push-images:
+    needs: integration
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      PREFIX: ghcr.io/lucazle/projeto-final-so
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build e push (tags sha e latest)
+        run: |
+          for svc in back front; do
+            docker build -t $PREFIX-$svc:${{ github.sha }} -t $PREFIX-$svc:latest ./$svc
+            docker push $PREFIX-$svc:${{ github.sha }}
+            docker push $PREFIX-$svc:latest
+          done
