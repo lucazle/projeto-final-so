@@ -91,3 +91,31 @@ jobs:
             docker push $PREFIX-$svc:${{ github.sha }}
             docker push $PREFIX-$svc:latest
           done
+
+  deploy-simulado:
+    needs: push-images
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    env:
+      DB_USER: ${{ secrets.DB_USER }}
+      DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+      DB_NAME: ${{ secrets.DB_NAME }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Baixar as imagens publicadas no GHCR
+        run: docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
+      - name: Subir a stack de produção
+        run: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --wait
+      - name: Teste pós-deploy (health e gravação/leitura)
+        run: |
+          curl -sf http://localhost/api/health
+          curl -sf -X POST http://localhost/api/tasks \
+            -H 'Content-Type: application/json' \
+            -d '{"title":"teste pos deploy"}'
+          curl -sf http://localhost/api/tasks | grep "teste pos deploy"
+      - name: Logs em caso de falha
+        if: failure()
+        run: docker compose -f docker-compose.yml -f docker-compose.prod.yml logs
+      - name: Derrubar a stack
+        if: always()
+        run: docker compose -f docker-compose.yml -f docker-compose.prod.yml down -v
