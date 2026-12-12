@@ -1,8 +1,33 @@
 const express = require('express');
 const { Pool } = require('pg');
+const client = require('prom-client');
 
 const app = express();
 app.use(express.json());
+
+client.collectDefaultMetrics();
+
+const httpRequests = new client.Counter({
+  name: 'http_requests_total',
+  help: 'Total de requisições HTTP',
+  labelNames: ['method', 'route', 'status'],
+});
+
+app.use((req, res, next) => {
+  res.on('finish', () => {
+    httpRequests.inc({
+      method: req.method,
+      route: req.route ? req.route.path : req.path,
+      status: res.statusCode,
+    });
+  });
+  next();
+});
+
+app.get('/metrics', async (req, res) => {
+  res.set('Content-Type', client.register.contentType);
+  res.end(await client.register.metrics());
+});
 
 const pool = new Pool({
   host: process.env.DB_HOST,
