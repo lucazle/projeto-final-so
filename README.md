@@ -3,7 +3,7 @@
 CRUD de tarefas (título e status) usado para demonstrar uma infraestrutura em camadas: front, API, banco, proxy reverso e monitoramento, tudo em containers, com pipeline de CI/CD.
 
 ## Equipe
-- Lucas ([@lucazle](https://github.com/lucazle)): todas as camadas (front, back, banco, Compose, Nginx, pipeline e monitoramento). Projeto feito individualmente, com ciência do professor.
+- Lucas ([@lucazle](https://github.com/lucazle)): todas as camadas (front, back, banco, Compose, Nginx, pipeline e monitoramento). Projeto feito individualmente.
 
 ## Endereço da aplicação
 - Deploy: **simulado no runner do GitHub Actions**, por falta de acesso a uma conta de nuvem. Não há URL pública nem HTTPS.
@@ -86,7 +86,7 @@ npm test
 ```
 
 ## Deploy
-Simulado no runner do GitHub Actions (70% do critério), pois não foi possível criar conta de nuvem sem cartão. Segredos necessários no GitHub: `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `GRAFANA_PASSWORD`. O login no GHCR usa o `GITHUB_TOKEN` automático.
+Simulado no runner do GitHub Actions. Segredos necessários no GitHub: `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `GRAFANA_PASSWORD`. O login no GHCR usa o `GITHUB_TOKEN` automático.
 
 ## Monitoramento
 O Prometheus coleta as métricas do back (`/metrics`, acessível só na rede interna). O Grafana, em `/grafana` (usuário `admin`, senha em `GRAFANA_PASSWORD`), traz o painel "Back - Visão geral" com requisições por segundo por rota e memória do back. A fonte de dados e o painel são provisionados por arquivo, então aparecem sozinhos ao subir a stack.
@@ -108,4 +108,10 @@ O Prometheus coleta as métricas do back (`/metrics`, acessível só na rede int
 4. **Seed não aparecia:** o Postgres só executa o `seed.sql` na primeira criação do volume; resolvido com `down -v`.
 5. **`docker compose down` sem `-f` falhava:** o arquivo base não tem `image` nem `build`; passou-se a informar sempre os arquivos.
 6. **Push no GHCR negado:** faltava permissão de escrita; resolvido em Settings → Actions → Workflow permissions.
-7. **Painel do Grafana sem dados:** o `uid` da fonte de dados estava com maiúscula no `datasources.yml` e minúscula no
+7. **Painel do Grafana sem dados:** o `uid` da fonte de dados estava com maiúscula no `datasources.yml` e minúscula no no `back.json`, e o Grafana diferencia as duas. Resolvido deixando os dois iguais, em minúsculo, e recriando o volume do Grafana.
+
+## Custos e limpeza
+O deploy simulado roda no runner gratuito do GitHub e não deixa recursos ativos. Localmente: `docker compose -f docker-compose.yml -f docker-compose.dev.yml down -v`.
+
+## Contribuição
+Lucas: 100% do projeto.
